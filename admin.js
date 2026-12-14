@@ -38,7 +38,7 @@
     try { await fn(); } catch (e) { say(sectionOf(key), String((e && e.message) || e), true); }
     S.busy = ''; render();
   }
-  const sectionOf = (key) => (/^(add|reset|toggle|remove)/.test(key) ? 'people' : /^(claude|limit)/.test(key) ? 'claude' : 'code');
+  const sectionOf = (key) => (/^(add|reset|toggle|remove|pm)/.test(key) ? 'people' : /^(claude|limit)/.test(key) ? 'claude' : 'code');
 
   /* ---------- the sign-in ---------- */
   const MARK = '<span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M11 23V9h11M11 16h8"/></svg></span>';
@@ -56,13 +56,14 @@
     const rows = (S.accounts || []).map((a) => `<li class="person${a.status === 'off' ? ' off' : ''}">
       <span class="av" aria-hidden="true">${esc(initials(a))}</span>
       <div class="who"><b>${esc(a.name || a.email)}${a.status === 'off' ? '<span class="chip off">Turned off</span>' : ''}</b><span>${esc(a.email)}</span></div>
-      <div class="acts"><button class="link" type="button" data-a="reset" data-e="${esc(a.email)}"${S.busy ? ' disabled' : ''}>New password</button>
+      <div class="acts"><label class="pmtick"><input type="checkbox" data-a="pm" data-e="${esc(a.email)}"${a.pm !== false ? ' checked' : ''}${S.busy ? ' disabled' : ''}> Can edit projects</label>
+        <button class="link" type="button" data-a="reset" data-e="${esc(a.email)}"${S.busy ? ' disabled' : ''}>New password</button>
         <button class="link" type="button" data-a="toggle" data-e="${esc(a.email)}" data-s="${a.status === 'off' ? 'active' : 'off'}"${S.busy ? ' disabled' : ''}>${a.status === 'off' ? 'Turn on' : 'Turn off'}</button>
         <button class="link bad" type="button" data-a="remove" data-e="${esc(a.email)}"${S.busy ? ' disabled' : ''}>Remove</button></div></li>`).join('');
     const made = S.made ? `<div class="made"><b>${esc(S.made.title)}</b><pre id="madeText">${esc(S.made.text)}</pre>
       <button class="btn primary" type="button" data-a="copy">Copy these details</button><small>Send this to them now. The password is not shown again. They can change it after signing in.</small></div>` : '';
     return `<section class="card" aria-labelledby="hPeople"><h2 id="hPeople">Staff accounts <span class="count">${(S.accounts || []).length}</span></h2>
-      <p class="lead">Each person signs in to Flow with the email and password you set here. You can turn someone off at any time and they are signed out on every device.</p>
+      <p class="lead">Each person signs in to Flow with the email and password you set here. You can turn someone off at any time and they are signed out on every device. "Can edit projects" lets them add and change projects; without it they only see the projects they are on.</p>
       <ul class="people">${rows || '<li class="none">No accounts yet. Add the first person below.</li>'}</ul>
       <h3>Add a person</h3>
       <div class="add">
@@ -142,6 +143,10 @@
     toggle(el) {
       grab(); const email = el.dataset.e, to = el.dataset.s;
       return work('toggle', async () => { S.accounts = (await call('adminSetAccount', { email, status: to })).accounts; S.made = null; say('people', `${email} is ${to === 'off' ? 'turned off and signed out everywhere' : 'turned on again'}.`); });
+    },
+    pm(el) {          // Can edit projects in Flow (Project management > Projects). Every account starts ticked; the box shows what the inbox answers
+      grab(); const email = el.dataset.e, to = !el.hasAttribute('checked');
+      return work('pm', async () => { S.accounts = (await call('adminSetAccount', { email, pm: to })).accounts; S.made = null; say('people', `${email} ${to ? 'can now edit projects' : 'can now only see the projects they are on'}.`); });
     },
     remove(el) {
       grab(); const email = el.dataset.e;
